@@ -4,7 +4,7 @@
   "last_msg_id": 0,
   "last_sync_added": 0,
   "last_sync_dup": 0,
-  "savedAt": "2026-12-07T20:33:04.545166+07:00",
+  "savedAt": "2026-12-07T20:33:30.988657+07:00",
   "customFolders": [],
   "items": [],
   "scan_status": {
@@ -15,10 +15,10 @@
     "added": 0,
     "dup": 0,
     "current_fp": "ERROR: AuthKeyDuplicatedError: The authorization key (session file) was used under two different IP addresses simultaneously, and can no longer be used. Use the same session exclusively, or use different sessions (caused by InvokeWithLayerRequest(InitConnectionRequest(GetConfigRequest)))",
-    "updated_at": "2026-12-07T20:33:04.545154+07:00",
+    "updated_at": "2026-12-07T20:33:30.988642+07:00",
     "logs": [
-      "[20:33:03] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
-      "[20:33:04] ❌ [ERROR DETAIL] AuthKeyDuplicatedError: The authorization key (session file) was used under two different IP addresses simultaneously, and can no longer be used. Use the same session exclusively, or use different sessions (caused by InvokeWithLayerRequest(InitConnectionRequest(GetConfigRequest)))"
+      "[20:33:30] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
+      "[20:33:30] ❌ [ERROR DETAIL] AuthKeyDuplicatedError: The authorization key (session file) was used under two different IP addresses simultaneously, and can no longer be used. Use the same session exclusively, or use different sessions (caused by InvokeWithLayerRequest(InitConnectionRequest(GetConfigRequest)))"
     ]
   }
 }
