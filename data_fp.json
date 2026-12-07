@@ -4,7 +4,7 @@
   "last_msg_id": 0,
   "last_sync_added": 0,
   "last_sync_dup": 0,
-  "savedAt": "2026-12-07T20:33:30.988657+07:00",
+  "savedAt": "2026-12-07T21:02:18.122396+07:00",
   "customFolders": [],
   "items": [],
   "scan_status": {
@@ -14,11 +14,11 @@
     "total_msgs": 0,
     "added": 0,
     "dup": 0,
-    "current_fp": "ERROR: AuthKeyDuplicatedError: The authorization key (session file) was used under two different IP addresses simultaneously, and can no longer be used. Use the same session exclusively, or use different sessions (caused by InvokeWithLayerRequest(InitConnectionRequest(GetConfigRequest)))",
-    "updated_at": "2026-12-07T20:33:30.988642+07:00",
+    "current_fp": "ERROR: ValueError: Not a valid string",
+    "updated_at": "2026-12-07T21:02:18.122389+07:00",
     "logs": [
-      "[20:33:30] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
-      "[20:33:30] ❌ [ERROR DETAIL] AuthKeyDuplicatedError: The authorization key (session file) was used under two different IP addresses simultaneously, and can no longer be used. Use the same session exclusively, or use different sessions (caused by InvokeWithLayerRequest(InitConnectionRequest(GetConfigRequest)))"
+      "[21:02:18] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
+      "[21:02:18] ❌ [ERROR DETAIL] ValueError: Not a valid string"
     ]
   }
 }
