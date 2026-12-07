@@ -3,15 +3,22 @@ import re
 import time
 import json
 import asyncio
+import traceback
 import subprocess
 from datetime import datetime, timezone, timedelta
 from telethon import TelegramClient
 from telethon.sessions import StringSession
-from telethon.tl.types import DocumentAttributeFilename
+from telethon.tl.types import DocumentAttributeFilename, InputMessagesFilterDocument
 
-API_ID = int(os.environ["TG_API_ID"].strip())
-API_HASH = os.environ["TG_API_HASH"].strip()
-SESSION_STR = os.environ["TG_SESSION"].strip()
+# Pembersih otomatis input Secrets agar tidak crash jika ada spasi/baris baru
+raw_api_id = re.sub(r"\D", "", os.environ.get("TG_API_ID", "37622663"))
+API_ID = int(raw_api_id) if raw_api_id else 37622663
+API_HASH = os.environ.get("TG_API_HASH", "").strip()
+
+raw_sess = os.environ.get("TG_SESSION", "").strip().replace("\n", "").replace("\r", "")
+m_sess = re.search(r"(1[A-Za-z0-9+/=_-]{100,})", raw_sess)
+SESSION_STR = m_sess.group(1) if m_sess else raw_sess
+
 TARGET_BOT = os.environ.get("TARGET_BOT", "").strip()
 DB_FILE = "data_fp.json"
 
@@ -43,7 +50,6 @@ def load_db():
     }
 
 def push_ke_github(db, commit_msg="Update progress scan FP"):
-    """Menyimpan data_fp.json dan langsung push ke branch main tanpa tertahan"""
     db["savedAt"] = datetime.now(WIB).isoformat()
     with open(DB_FILE, "w", encoding="utf-8") as f:
         json.dump(db, f, ensure_ascii=False, indent=2)
@@ -54,7 +60,7 @@ def push_ke_github(db, commit_msg="Update progress scan FP"):
             subprocess.run(["git", "pull", "--rebase", "origin", "main"], check=False)
             subprocess.run(["git", "push", "origin", "main"], check=False)
     except Exception as e:
-        print(f"[!] Gagal push live progress: {e}")
+        print(f"[!] Gagal push: {e}")
 
 def validasi_baris_fp(raw_line):
     line = str(raw_line or "").strip()
@@ -62,8 +68,7 @@ def validasi_baris_fp(raw_line):
         return None
     if not re.search(r"[A-Za-z0-9+/]{20,}={0,2}", line):
         return None
-    parts = line.split("|")
-    if len(parts) < 5:
+    if len(line.split("|")) < 5:
         return None
     return line
 
@@ -90,27 +95,26 @@ def ekstrak_trx(teks, nama_file=""):
     return ""
 
 async def cari_entity_bot(client, target_str, catat_log):
-    """Mencari chat bot SHP Tools secara otomatis meskipun TARGET_BOT salah ketik"""
-    # 1. Cari langsung berdasarkan pesan "Fingerprint spesial!" di seluruh Telegram
-    try:
-        async for msg in client.iter_messages(None, search="Fingerprint spesial!", limit=3):
-            if msg and msg.chat_id:
-                chat = await msg.get_chat()
-                nama = getattr(chat, "first_name", None) or getattr(chat, "title", "Bot SHP")
-                catat_log(f"Auto-detect berhasil menemukan chat: {nama}")
-                return chat
-    except Exception:
-        pass
-
-    # 2. Cari dari daftar dialog teratas
-    dialogs = await client.get_dialogs(limit=200)
+    # 1. Cek dari daftar dialog aktif (sekalian memuat cache akun)
+    dialogs = await client.get_dialogs(limit=150)
     target_clean = target_str.lstrip("@").lower()
+
     for d in dialogs:
         uname = (getattr(d.entity, "username", None) or "").lower()
         title = (d.name or "").lower()
-        if (target_clean and (uname == target_clean or target_clean in title)) or "shp" in title:
+        if (target_clean and (uname == target_clean or target_clean in title)) or "shp tools" in title:
+            catat_log(f"Ditemukan chat bot dari dialog: {d.name} (@{uname or '-'})")
             return d.entity
 
+    # 2. Cari otomatis dari pesan "Fingerprint spesial!" di seluruh chat
+    async for msg in client.iter_messages(None, search="Fingerprint spesial", limit=5):
+        if msg and msg.chat_id:
+            chat = await msg.get_chat()
+            nama = getattr(chat, "first_name", None) or getattr(chat, "title", "SHP Tools")
+            catat_log(f"Auto-detect menemukan chat: {nama}")
+            return chat
+
+    # 3. Fallback ke get_entity
     return await client.get_entity(target_str)
 
 async def main():
@@ -130,7 +134,7 @@ async def main():
         baris = f"[{waktu}] {pesan}"
         print(baris, flush=True)
         live_logs.append(baris)
-        if len(live_logs) > 80:
+        if len(live_logs) > 90:
             del live_logs[0]
 
     def update_status(running, percent, current_fp, scanned, total):
@@ -146,115 +150,139 @@ async def main():
             "logs": list(live_logs)
         }
 
-    catat_log("Menghubungkan ke server Telegram...")
-    update_status(True, 3, "Menghubungkan ke akun Telegram...", 0, 0)
-    push_ke_github(db, "Mulai koneksi Telegram")
-
-    client = TelegramClient(StringSession(SESSION_STR), API_ID, API_HASH)
-    await client.connect()
-
-    if not await client.is_user_authorized():
-        catat_log("ERROR: TG_SESSION tidak valid/kadaluarsa! Harap buat ulang StringSession di Colab.")
-        update_status(False, 100, "ERROR: TG_SESSION tidak valid", 0, 0)
-        push_ke_github(db, "Error TG_SESSION")
-        await client.disconnect()
-        return
-
+    client = None
     try:
+        catat_log("Menghubungkan ke server Telegram (Mode Turbo Paralel)...")
+        update_status(True, 5, "Menghubungkan ke akun Telegram...", 0, 0)
+
+        client = TelegramClient(StringSession(SESSION_STR), API_ID, API_HASH)
+        await client.connect()
+
+        if not await client.is_user_authorized():
+            raise RuntimeError("TG_SESSION tidak valid atau sudah logout. Buat ulang StringSession di Google Colab.")
+
         bot_entity = await cari_entity_bot(client, TARGET_BOT, catat_log)
-        nama_bot = getattr(bot_entity, "first_name", None) or getattr(bot_entity, "title", "SHP Tools")
-        catat_log(f"Terhubung ke chat '{nama_bot}'. Mengumpulkan transaksi sejak awal 2026...")
-        update_status(True, 6, f"Mengumpulkan daftar pesan dari {nama_bot}...", 0, 0)
-        push_ke_github(db, "Mengumpulkan transaksi")
-    except Exception as e:
-        catat_log(f"ERROR: Gagal menemukan chat bot ({e}). Cek secret TARGET_BOT.")
-        update_status(False, 100, f"Gagal menemukan bot: {e}", 0, 0)
-        push_ke_github(db, "Error bot tidak ditemukan")
-        await client.disconnect()
-        return
+        catat_log("Mengambil daftar transaksi dengan Filter Server-Side Telegram...")
 
-    kandidat_pesan = []
-    async for msg in client.iter_messages(bot_entity, min_id=min_id, reverse=True):
-        if msg.id > max_msg_id:
-            max_msg_id = msg.id
-        if msg.out:
-            continue
+        # Tarik pesan dengan filter server-side (jauh lebih cepat daripada iterasi manual semua chat)
+        pesan_map = {}
+        async for msg in client.iter_messages(bot_entity, search="Fingerprint spesial", min_id=min_id):
+            if not msg.out:
+                pesan_map[msg.id] = msg
 
-        teks = msg.raw_text or ""
-        nama_file = ambil_nama_file(msg)
-        is_fp_text = ("fingerprint spesial" in teks.lower()) or ("|" in teks and "==" in teks)
-        is_fp_file = nama_file.lower().endswith(".txt")
+        async for msg in client.iter_messages(bot_entity, filter=InputMessagesFilterDocument, min_id=min_id):
+            if not msg.out and ambil_nama_file(msg).lower().endswith(".txt"):
+                pesan_map[msg.id] = msg
 
-        if is_fp_text or is_fp_file:
-            kandidat_pesan.append((msg, teks, nama_file, is_fp_file))
+        # Urutkan dari yang paling lama ke paling baru
+        daftar_pesan = [pesan_map[mid] for mid in sorted(pesan_map.keys())]
+        total_kandidat = len(daftar_pesan)
 
-    total_kandidat = len(kandidat_pesan)
-    catat_log(f"Ditemukan {total_kandidat} pesan/file .TXT transaksi yang akan dipindai.")
-    update_status(True, 10, f"Memulai ekstraksi {total_kandidat} transaksi...", 0, total_kandidat)
-    push_ke_github(db, f"Ditemukan {total_kandidat} transaksi")
+        catat_log(f"Ditemukan {total_kandidat} transaksi fingerprint. Memulai ekstraksi paralel...")
+        update_status(True, 15, f"Memproses {total_kandidat} transaksi secara paralel...", 0, total_kandidat)
+        push_ke_github(db, f"Mulai ekstraksi {total_kandidat} transaksi")
 
-    last_push_time = time.time()
+        # Semaphore untuk mengunduh hingga 12 file .TXT secara bersamaan (paralel)
+        sem = asyncio.Semaphore(12)
 
-    for idx_pesan, (msg, teks, nama_file, is_fp_file) in enumerate(kandidat_pesan, start=1):
-        persen = min(99, max(10, int((idx_pesan / max(1, total_kandidat)) * 100)))
-        waktu_wib = msg.date.astimezone(WIB)
-        folder_bulan = waktu_wib.strftime("%Y-%m")
-        date_label = f"{waktu_wib.day:02d} {BULAN_PENDEK[waktu_wib.month]} {waktu_wib.year}"
-        trx_id = ekstrak_trx(teks, nama_file)
+        async def ekstrak_isi_pesan(msg):
+            teks = msg.raw_text or ""
+            nama_file = ambil_nama_file(msg)
+            is_fp_file = nama_file.lower().endswith(".txt")
+            baris_mentah = []
 
-        baris_mentah = []
-        if is_fp_file:
-            catat_log(f"📄 [{idx_pesan}/{total_kandidat}] File: {nama_file} ({date_label})")
-            try:
-                file_bytes = await asyncio.wait_for(msg.download_media(bytes), timeout=20.0)
-                if file_bytes:
-                    baris_mentah.extend(file_bytes.decode("utf-8", errors="ignore").splitlines())
-            except Exception as e:
-                catat_log(f"   [!] Gagal unduh file {nama_file}: {e}")
-        else:
-            catat_log(f"💬 [{idx_pesan}/{total_kandidat}] Teks: {trx_id or 'FP Satuan'} ({date_label})")
-            teks_bersih = re.sub(r"([A-Za-z0-9+/=])\r?\n([A-Za-z0-9+/|])", r"\1\2", teks)
-            baris_mentah.extend(teks_bersih.splitlines())
-
-        for idx_baris, baris in enumerate(baris_mentah):
-            fp_valid = validasi_baris_fp(baris)
-            if not fp_valid:
-                continue
-
-            preview = ringkas_fp(fp_valid)
-            if fp_valid in existing_fps:
-                dup_count += 1
-                catat_log(f"   ⏭ [DUPLIKAT] {trx_id or folder_bulan} | {preview}")
-                update_status(True, persen, f"Duplikat: {preview}", idx_pesan, total_kandidat)
+            if is_fp_file:
+                async with sem:
+                    try:
+                        file_bytes = await asyncio.wait_for(msg.download_media(bytes), timeout=25.0)
+                        if file_bytes:
+                            baris_mentah.extend(file_bytes.decode("utf-8", errors="ignore").splitlines())
+                    except Exception as e:
+                        return (msg, teks, nama_file, is_fp_file, [], str(e))
             else:
-                existing_fps.add(fp_valid)
-                db["items"].append({
-                    "id": f"fp_{msg.id}_{idx_baris}",
-                    "fp": fp_valid,
-                    "folder": folder_bulan,
-                    "label": "fingerprint-spesial",
-                    "trx": trx_id,
-                    "note": "",
-                    "copied": False,
-                    "copiedAt": None,
-                    "dateLabel": date_label
-                })
-                added_count += 1
-                catat_log(f"   ✔ [BARU -> {folder_bulan}] {trx_id or 'FP'} | {preview}")
-                update_status(True, persen, f"Baru ({folder_bulan}): {preview}", idx_pesan, total_kandidat)
+                teks_bersih = re.sub(r"([A-Za-z0-9+/=])\r?\n([A-Za-z0-9+/|])", r"\1\2", teks)
+                baris_mentah.extend(teks_bersih.splitlines())
 
-        # Kirim update live ke layar Mini App setiap 4 detik
-        if time.time() - last_push_time >= 4.0:
-            push_ke_github(db, f"Progress scan {persen}% (+{added_count} FP)")
-            last_push_time = time.time()
+            return (msg, teks, nama_file, is_fp_file, baris_mentah, None)
 
-    db["last_msg_id"] = max_msg_id
-    db["last_sync_added"] = added_count
-    db["last_sync_dup"] = dup_count
-    catat_log(f"✅ Selesai 100%! +{added_count} FP baru masuk, {dup_count} duplikat dilewati.")
-    update_status(False, 100, f"Selesai (+{added_count} FP baru, {dup_count} duplikat)", total_kandidat, total_kandidat)
-    push_ke_github(db, f"Selesai scan: +{added_count} FP baru")
-    await client.disconnect()
+        # Proses dalam batch per 35 transaksi agar sangat cepat & tetap update persen ke layar
+        UKURAN_BATCH = 35
+        last_push_time = time.time()
+
+        for start_idx in range(0, total_kandidat, UKURAN_BATCH):
+            batch_msgs = daftar_pesan[start_idx:start_idx + UKURAN_BATCH]
+            hasil_batch = await asyncio.gather(*(ekstrak_isi_pesan(m) for m in batch_msgs))
+
+            for offset, (msg, teks, nama_file, is_fp_file, baris_mentah, err_dl) in enumerate(hasil_batch, start=1):
+                idx_pesan = start_idx + offset
+                if msg.id > max_msg_id:
+                    max_msg_id = msg.id
+
+                persen = min(99, max(15, int((idx_pesan / max(1, total_kandidat)) * 100)))
+                waktu_wib = msg.date.astimezone(WIB)
+                folder_bulan = waktu_wib.strftime("%Y-%m")
+                date_label = f"{waktu_wib.day:02d} {BULAN_PENDEK[waktu_wib.month]} {waktu_wib.year}"
+                trx_id = ekstrak_trx(teks, nama_file)
+
+                if err_dl:
+                    catat_log(f"⚠️ [{idx_pesan}/{total_kandidat}] Gagal unduh {nama_file}: {err_dl}")
+                    continue
+
+                fp_baru_pesan = 0
+                fp_dup_pesan = 0
+                contoh_preview = ""
+
+                for idx_baris, baris in enumerate(baris_mentah):
+                    fp_valid = validasi_baris_fp(baris)
+                    if not fp_valid:
+                        continue
+
+                    contoh_preview = ringkas_fp(fp_valid)
+                    if fp_valid in existing_fps:
+                        dup_count += 1
+                        fp_dup_pesan += 1
+                    else:
+                        existing_fps.add(fp_valid)
+                        db["items"].append({
+                            "id": f"fp_{msg.id}_{idx_baris}",
+                            "fp": fp_valid,
+                            "folder": folder_bulan,
+                            "label": "fingerprint-spesial",
+                            "trx": trx_id,
+                            "note": "",
+                            "copied": False,
+                            "copiedAt": None,
+                            "dateLabel": date_label
+                        })
+                        added_count += 1
+                        fp_baru_pesan += 1
+
+                jenis = f"📄 {nama_file}" if is_fp_file else f"💬 Teks {trx_id or 'Satuan'}"
+                if fp_baru_pesan > 0 or fp_dup_pesan > 0:
+                    catat_log(f"[{idx_pesan}/{total_kandidat}] {jenis} ({folder_bulan}) -> +{fp_baru_pesan} Baru, {fp_dup_pesan} Dup | {contoh_preview}")
+                    update_status(True, persen, f"{trx_id or folder_bulan}: {contoh_preview}", idx_pesan, total_kandidat)
+
+            # Push ke GitHub setiap selesai 1 batch (jika sudah lewat 4 detik)
+            if time.time() - last_push_time >= 4.0:
+                push_ke_github(db, f"Turbo scan {persen}% (+{added_count} FP)")
+                last_push_time = time.time()
+
+        db["last_msg_id"] = max_msg_id
+        db["last_sync_added"] = added_count
+        db["last_sync_dup"] = dup_count
+        catat_log(f"✅ SELESAI 100%! Total +{added_count} FP baru masuk ke folder bulan, {dup_count} duplikat dilewati.")
+        update_status(False, 100, f"Selesai (+{added_count} FP baru, {dup_count} duplikat)", total_kandidat, total_kandidat)
+        push_ke_github(db, f"Selesai scan: +{added_count} FP baru")
+
+    except Exception as e:
+        err_msg = f"{type(e).__name__}: {e}"
+        catat_log(f"❌ [ERROR DETAIL] {err_msg}")
+        print(traceback.format_exc(), flush=True)
+        update_status(False, 100, f"ERROR: {err_msg}", 0, 0)
+        push_ke_github(db, "Log error pemindaian")
+    finally:
+        if client:
+            await client.disconnect()
 
 if __name__ == "__main__":
     asyncio.run(main())
