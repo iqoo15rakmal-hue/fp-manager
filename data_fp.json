@@ -4,7 +4,7 @@
   "last_msg_id": 0,
   "last_sync_added": 0,
   "last_sync_dup": 0,
-  "savedAt": "2026-12-07T21:09:46.174069+07:00",
+  "savedAt": "2026-12-07T21:10:51.424420+07:00",
   "customFolders": [],
   "items": [],
   "scan_status": {
@@ -15,10 +15,10 @@
     "added": 0,
     "dup": 0,
     "current_fp": "ERROR: ValueError: Not a valid string",
-    "updated_at": "2026-12-07T21:09:46.174062+07:00",
+    "updated_at": "2026-12-07T21:10:51.424413+07:00",
     "logs": [
-      "[21:09:46] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
-      "[21:09:46] ❌ [ERROR DETAIL] ValueError: Not a valid string"
+      "[21:10:51] Menghubungkan ke server Telegram (Mode Turbo Paralel)...",
+      "[21:10:51] ❌ [ERROR DETAIL] ValueError: Not a valid string"
     ]
   }
 }
