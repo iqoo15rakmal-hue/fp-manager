@@ -2,6 +2,43 @@ name: Scan Fingerprint Baru
 
 on:
   workflow_dispatch:
+name: Scan Fingerprint Baru
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: telegram-fp-scanner
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  sync-fingerprint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Telethon & Cryptg Turbo
+        run: pip install telethon cryptg
+
+      - name: Jalankan Scanner Bot SHP (Real-Time Push)
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+          TARGET_BOT: ${{ secrets.TARGET_BOT }}
+        run: python sync_fp.py
 
 permissions:
   contents: write
