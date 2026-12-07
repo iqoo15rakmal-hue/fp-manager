@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Fingerprint Manager Mini App</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root{
+        --sidebar:#0a1428; --sidebar-2:#0e1c38; --sidebar-text:#aeb9cf; --sidebar-dim:#67748f;
+        --active:#5b54d6; --green:#0da678; --green-dark:#0b8a64; --green-soft:#e6f7f0;
+        --bg:#edf0f5; --card:#ffffff; --ink:#131a29; --muted:#75808f; --line:#e3e7ee;
+        --chip:#0c1526; --chip-text:#4ade80; --danger:#d92d20; --danger-soft:#fdf0ef;
+        --note-bg:#fffbe9; --note-line:#eee0a8; --radius:14px;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+      button,[role="button"],select,input,textarea{font-family:inherit}
+      button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+      button{cursor:pointer}
+      .app{display:flex;min-height:100vh;align-items:stretch}
+
+      /* ---------- SIDEBAR ---------- */
+      .sidebar{width:252px;flex:0 0 252px;background:var(--sidebar);color:var(--sidebar-text);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;padding:18px 14px 16px}
+      .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px}
+      .brand-badge{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#12b981,#0a7ea4);display:flex;align-items:center;justify-content:center;flex:0 0 38px}
+      .brand-badge svg{width:21px;height:21px;stroke:#fff}
+      .brand h1{font-size:16px;margin:0;color:#fff;font-weight:800;letter-spacing:.1px}
+      .brand p{margin:1px 0 0;font-size:11px;color:#39d3a2;font-weight:600}
+      .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;font-weight:700;font-size:13px;padding:9px 14px;transition:filter .15s,background .15s;text-decoration:none}
+      .btn:active{transform:translateY(1px)}
+      .btn:disabled{opacity:.65;cursor:not-allowed}
+      .btn-green{background:var(--green);color:#fff}
+      .btn-green:hover{background:var(--green-dark)}
+      .btn-purple{background:var(--active);color:#fff}
+      .btn-purple:hover{filter:brightness(1.08)}
+      .btn-dark{background:#131f38;color:#fff}
+      .btn-dark:hover{background:#1d2c4d}
+      .btn-outline{background:#fff;border:1px solid var(--line);color:var(--ink)}
+      .btn-outline:hover{border-color:#c6cdd9}
+      .btn-block{width:100%}
+      .side-label{font-size:10.5px;letter-spacing:.12em;color:var(--sidebar-dim);font-weight:700;margin:18px 6px 8px;display:flex;justify-content:space-between;align-items:baseline}
+      .side-label .total{color:#39d3a2;letter-spacing:0;font-size:11px}
+      .year-select{width:100%;background:var(--sidebar-2);color:#e7ecf5;border:1px solid #1d2c4d;border-radius:9px;padding:8px 10px;font-size:13px;font-weight:600}
+      .folder-list{display:flex;flex-direction:column;gap:2px}
+      .folder-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;color:var(--sidebar-text);cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font-size:13.5px;font-weight:500;min-height:2.5rem}
+      .folder-item:hover{background:#122242}
+      .folder-item .num{font-size:10.5px;color:var(--sidebar-dim);width:16px;text-align:right;font-weight:600}
+      .folder-item svg{width:16px;height:16px;flex:0 0 16px;stroke:#8fa0bd}
+      .folder-item .fname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .folder-item .cnt{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:#8fa0bd}
+      .folder-item .cnt .dot{width:7px;height:7px;border-radius:50%;background:#2fbf8f;display:none}
+      .folder-item .cnt.has{color:#e7ecf5;background:#1a2a4a;padding:2px 8px;border-radius:99px}
+      .folder-item .cnt.has .dot{display:block}
+      .folder-item.active{background:var(--active);color:#fff}
+      .folder-item.active svg{stroke:#fff}
+      .folder-item.active .num{color:#cfccff}
+      .folder-item.active .cnt{background:rgba(255,255,255,.22);color:#fff}
+      .folder-item.active .cnt .dot{background:#5eead4}
+      .side-foot{margin-top:auto;padding-top:18px}
+      .side-foot .row2{display:flex;gap:8px}
+      .btn-side{flex:1;background:var(--sidebar-2);color:#dbe3f0;border:1px solid #1d2c4d;border-radius:9px;font-size:12.5px;font-weight:600;padding:9px 6px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+      .btn-side:hover{background:#16294d}
+      .btn-reset{width:100%;margin-top:8px;background:rgba(217,45,32,.14);color:#ff9d94;border:1px solid rgba(217,45,32,.35);border-radius:9px;font-size:12.5px;font-weight:600;padding:9px 6px}
+      .btn-reset:hover{background:rgba(217,45,32,.22)}
+      .side-hint{font-size:11px;color:var(--sidebar-dim);margin:10px 4px 0;line-height:1.5}
+
+      /* ---------- MAIN ---------- */
+      .main{flex:1;min-width:0;padding:20px 26px 40px}
+      .main-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+      .main-head .titles{flex:1;min-width:200px}
+      .main-head h2{margin:0;font-size:21px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      .arch-badge{font-size:11px;font-weight:700;color:#5b54d6;background:#e6e5fb;padding:3px 9px;border-radius:6px}
+      .main-head .sub{margin:3px 0 0;color:var(--muted);font-size:12.5px}
+      .head-actions{display:flex;gap:8px;flex-wrap:wrap}
+      .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
+      .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 12px;position:relative}
+      .stat .lab{font-size:10.5px;letter-spacing:.1em;color:var(--muted);font-weight:700}
+      .stat .num{font-size:26px;font-weight:800;margin-top:4px}
+      .stat .tag{position:absolute;right:14px;bottom:12px;font-size:11.5px;color:var(--muted)}
+      .stat .tag.ready{color:var(--green);font-weight:600}
+      .stat .tag button{background:none;border:0;color:var(--muted);font-size:11.5px;font-weight:600;padding:4px 2px;min-height:0}
+      .stat .tag button:hover{color:var(--danger)}
+      .stat .add-folder{margin-top:8px;width:100%;background:#f4f6fa;border:1px dashed #c9d1de;color:#3c4b63;border-radius:9px;font-weight:600;font-size:12.5px;padding:8px}
+      .stat .add-folder:hover{background:#eceff5}
+      .toolbar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+      .search-box{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;background:#f4f6fa;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+      .search-box svg{width:16px;height:16px;stroke:#98a2b3;flex:0 0 16px}
+      .search-box input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:13.5px;padding:9px 0;color:var(--ink)}
+      .toolbar select{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;font-size:13px;font-weight:500;color:var(--ink)}
+      .view-toggle{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;display:inline-flex;gap:7px;align-items:center;color:var(--ink)}
+      .view-toggle svg{width:15px;height:15px;stroke:#667085}
+
+      /* ---------- TABLE ---------- */
+      .table-card{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+      .trow{display:grid;grid-template-columns:36px 158px minmax(220px,1fr) 190px 118px 158px;gap:12px;align-items:center;padding:12px 16px}
+      .trow>*{min-width:0}
+      .thead{background:#f8f9fc;border-bottom:1px solid var(--line);font-size:10.5px;letter-spacing:.09em;color:var(--muted);font-weight:700;padding-top:10px;padding-bottom:10px}
+      .trow.item{border-top:1px solid var(--line)}
+      .trow.item:first-of-type{border-top:0}
+      .trow.item.copied{background:var(--green-soft)}
+      .trow.item.copied .fp-chip{border-color:var(--green)}
+      .copied-ribbon{display:inline-flex;align-items:center;gap:5px;background:var(--green);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:6px;margin-bottom:6px}
+      .btn-copy.again{background:#fff;color:var(--green-dark);border:1.5px solid var(--green)}
+      .btn-copy.again svg{stroke:var(--green-dark)}
+      .note-chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+      .note-chip{border:1px solid var(--line);background:#f4f6fa;color:#3c4b63;font-size:11px;font-weight:700;border-radius:99px;padding:3px 10px;min-height:0}
+      .note-chip:hover{border-color:var(--green);color:var(--green-dark);background:var(--green-soft)}
+      .note-chip.on{background:var(--green);border-color:var(--green);color:#fff}
+      .save-ind{font-size:11px;color:#39d3a2;margin:10px 4px 0;font-weight:600}
+      .cell-num{color:var(--muted);font-weight:600;font-size:13px}
+      .cell-month .mname{display:inline-block;font-size:11px;font-weight:700;color:#5b54d6;background:#e6e5fb;padding:2px 8px;border-radius:6px}
+      .cell-month .mdate{display:block;margin-top:5px;font-size:11.5px;color:var(--muted)}
+      .cell-month .mlabel{display:block;margin-top:3px;font-size:12px;color:#3c4b63;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;word-break:break-all}
+      .fp-chip{display:block;background:var(--chip);color:var(--chip-text);font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;font-size:12px;padding:9px 11px;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:1px solid #1c2a47;text-align:left;width:100%;max-width:100%;min-width:0;min-height:0}
+      .fp-chip:hover{border-color:#2fbf8f}
+      .view-full .fp-chip{white-space:normal;word-break:break-all;line-height:1.6}
+      .note-input{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;resize:vertical;min-height:38px;background:#fff;color:var(--ink)}
+      .note-input.has-note{background:var(--note-bg);border-color:var(--note-line)}
+      .note-input:focus{outline:2px solid #b9b4f0;outline-offset:0}
+      .status-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px;white-space:nowrap}
+      .status-pill.done{background:var(--green-soft);color:var(--green-dark)}
+      .status-pill.todo{background:#eef1f5;color:#667085}
+      .status-time{display:block;font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+      .actions{display:flex;gap:6px;align-items:center}
+      .btn-copy{background:#131f38;color:#fff;border:0;border-radius:9px;font-weight:700;font-size:12.5px;padding:8px 13px;display:inline-flex;gap:6px;align-items:center}
+      .btn-copy:hover{background:#1d2c4d}
+      .btn-copy svg{width:13px;height:13px;stroke:#fff}
+      .icon-btn{width:34px;height:34px;min-height:34px;border-radius:9px;border:1px solid transparent;background:transparent;display:inline-flex;align-items:center;justify-content:center;padding:0}
+      .icon-btn svg{width:16px;height:16px;stroke:#667085}
+      .icon-btn:hover{background:#f1f3f7}
+      .icon-btn.danger:hover{background:var(--danger-soft)}
+      .icon-btn.danger:hover svg{stroke:var(--danger)}
+      .empty{padding:44px 20px;text-align:center;color:var(--muted)}
+      .empty h3{color:var(--ink);margin:0 0 6px;font-size:16px}
+      .empty p{margin:0 auto;max-width:460px;font-size:13px}
+      .empty .btn{margin-top:14px}
+
+      /* ---------- MODAL / TOAST ---------- */
+      .modal-back{position:fixed;inset:0;background:rgba(10,18,36,.55);display:none;align-items:flex-start;justify-content:center;padding:22px 14px;z-index:60;overflow-y:auto}
+      .modal-back.open{display:flex}
+      .modal{background:#fff;border-radius:16px;max-width:560px;width:100%;padding:22px;box-shadow:0 24px 60px rgba(10,18,36,.35)}
+      .modal h3{margin:0 0 4px;font-size:17px;font-weight:800}
+      .modal .msub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+      .modal label.flab{display:block;font-size:12px;font-weight:700;color:#3c4b63;margin:12px 0 6px}
+      .modal select,.modal input[type="text"],.modal input[type="password"]{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13.5px;background:#fff;color:var(--ink)}
+      .modal textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 11px;font-size:12.5px;font-family:"JetBrains Mono",ui-monospace,monospace;min-height:130px;resize:vertical;color:var(--ink)}
+      .modal .mrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:flex-end}
+      .modal .file-pick{display:inline-flex;align-items:center;gap:7px;border:1px dashed #b7c0cf;border-radius:10px;padding:9px 13px;font-size:13px;font-weight:600;color:#3c4b63;cursor:pointer;background:#f8f9fc}
+      .import-result{display:none;margin-top:12px;background:#f4f6fa;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px}
+      .fp-full{background:var(--chip);color:var(--chip-text);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;line-height:1.7;padding:13px;border-radius:10px;word-break:break-all}
+      .meta-list{margin:12px 0 0;font-size:13px;color:#3c4b63}
+      .meta-list div{display:flex;gap:8px;padding:4px 0}
+      .meta-list dt{font-weight:700;width:110px;flex:0 0 110px;color:var(--muted)}
+      .meta-list dd{margin:0}
+      .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:#131f38;color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;z-index:80;max-width:92vw;text-align:center;box-shadow:0 12px 32px rgba(10,18,36,.35)}
+      .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+      .hidden-input{display:none}
+
+      @media (max-width:1100px){
+        .trow{grid-template-columns:30px 130px minmax(180px,1fr) 150px 105px 140px;gap:9px}
+        .stats{grid-template-columns:repeat(2,1fr)}
+      }
+      @media (max-width:860px){
+        .app{flex-direction:column}
+        .sidebar{width:100%;flex:none;height:auto;position:static;padding:14px}
+        .folder-list{flex-direction:row;flex-wrap:wrap;overflow-x:visible;padding-bottom:2px;gap:6px}
+        .folder-item{width:auto;flex:0 0 auto;border:1px solid #1d2c4d}
+        .folder-item .num{display:none}
+        .side-foot{margin-top:6px}
+        .main{padding:16px 14px 34px}
+        .toolbar{flex-direction:column;align-items:stretch}
+        .search-box{min-width:0;width:100%}
+        .toolbar select{width:100%}
+        .view-toggle{justify-content:center}
+        .trow{grid-template-columns:1fr;gap:8px;padding:14px}
+        .thead{display:none}
+        .cell-num{display:none}
+        .actions{justify-content:flex-start}
+        .note-input{min-height:44px}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <!-- ============ SIDEBAR ============ -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M12 11v3"/><path d="M6.5 8.5A8 8 0 0 1 12 5c.8 0 1.6.1 2.3.4M17.5 8.5c.6 1.2 1 2.6 1 4 0 2-.4 3.9-1.1 5.5M6.5 8.5C5.9 9.7 5.5 11 5.5 12.5c0 2.5.6 4.8 1.7 6.7M12 14c0 2.5-.5 4.7-1.5 6.5"/></svg>
+          </div>
+          <div>
+            <h1>Fingerprint Manager</h1>
+            <p>Telegram Mini App &bull; Auto-Sync</p>
+          </div>
+        </div>
+
+        <button class="btn btn-purple btn-block" id="btnRefreshSide" type="button">🔄 Refresh FP Terbaru</button>
+        <button class="btn btn-green btn-block" id="btnInputTop" type="button" style="margin-top:8px">+ Input / Upload .TXT Baru</button>
+
+        <div class="side-label"><span>PILIH TAHUN ARSIP</span></div>
+        <select class="year-select" id="yearSelect" aria-label="Pilih tahun arsip">
+          <option value="2026" selected>Tahun 2026</option>
+        </select>
+
+        <div class="side-label"><span>FOLDER BULAN (JAN–DES)</span><span class="total" id="totalItemsLabel">0 item</span></div>
+        <nav class="folder-list" id="folderList" aria-label="Folder bulan"></nav>
+
+        <div class="side-foot">
+          <div class="side-label"><span>CADANGAN &amp; PENGATURAN</span></div>
+          <div class="row2">
+            <button class="btn-side" id="btnBackup" type="button">⬇ Backup JSON</button>
+            <button class="btn-side" id="btnRestore" type="button">⬆ Restore</button>
+          </div>
+          <input type="file" id="restoreFile" class="hidden-input" accept=".json,application/json" />
+          <button class="btn-side" id="btnGitConfigSide" type="button" style="width:100%;margin-top:8px">⚙️ Pengaturan Koneksi GitHub</button>
+          <button class="btn-reset" id="btnResetAll" type="button">Reset Semua Data</button>
+          <p class="save-ind" id="saveIndicator">Auto-save aktif di perangkat ini</p>
+          <p class="side-hint">Klik Refresh FP Terbaru untuk memindai chat &amp; file .TXT terbaru dari bot SHP Tools dan menyortirnya otomatis sesuai bulan pembelian.</p>
+        </div>
+      </aside>
+
+      <!-- ============ MAIN ============ -->
+      <main class="main">
+        <div class="main-head">
+          <div class="titles">
+            <h2><span id="pageTitle">Semua Bulan 2026</span> <span class="arch-badge" id="archBadge">Arsip Tahun 2026</span></h2>
+            <p class="sub">Klik <strong>Salin</strong> atau klik kode fingerprint-nya untuk langsung menyalin kode.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-purple" id="btnRefreshBot" type="button">🔄 Refresh FP Terbaru</button>
+            <button class="btn btn-outline" id="btnGitConfig" type="button">⚙️ GitHub</button>
+            <button class="btn btn-green" id="btnInput" type="button">+ Input / Upload .TXT</button>
+            <button class="btn btn-dark" id="btnCopyAll" type="button">Salin Semua</button>
+            <button class="btn btn-outline" id="btnExport" type="button">Export .TXT Bulan Ini</button>
+          </div>
+        </div>
+
+        <section class="stats" aria-label="Statistik">
+          <div class="stat">
+            <div class="lab">TOTAL BARIS TAMPIL</div>
+            <div class="num" id="statTotal">0</div>
+            <div class="tag">item</div>
+          </div>
+          <div class="stat">
+            <div class="lab">BELUM DISALIN</div>
+            <div class="num" id="statTodo">0</div>
+            <div class="tag ready">ready</div>
+          </div>
+          <div class="stat">
+            <div class="lab">SUDAH DISALIN</div>
+            <div class="num" id="statDone">0</div>
+            <div class="tag"><button id="btnResetStatus" type="button">Reset</button></div>
+          </div>
+          <div class="stat">
+            <div class="lab">KELOLA FOLDER</div>
+            <button class="add-folder" id="btnAddFolder" type="button">+ Tambah Folder</button>
+          </div>
+        </section>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="searchInput" placeholder="Cari kode fingerprint, TRX, atau catatan..." aria-label="Cari fingerprint" />
+          </div>
+          <select id="statusFilter" aria-label="Filter status">
+            <option value="all">Semua Status</option>
+            <option value="todo">Belum Disalin</option>
+            <option value="done">Sudah Disalin</option>
+          </select>
+          <button class="view-toggle" id="viewToggle" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            Tampilan: <span id="viewLabel">Ringkas</span>
+          </button>
+        </div>
+
+        <section class="table-card" id="tableCard" aria-label="Daftar fingerprint">
+          <div class="trow thead" aria-hidden="true">
+            <div>#</div><div>BULAN &amp; LABEL/TRX</div><div>DATA STRING FINGERPRINT</div><div>CATATAN PENGGUNAAN</div><div>STATUS</div><div>AKSI CEPAT</div>
+          </div>
+          <div id="rows"></div>
+          <div class="empty" id="emptyState" hidden>
+            <h3 id="emptyTitle">Folder ini masih kosong</h3>
+            <p id="emptyText">Klik tombol &ldquo;🔄 Refresh FP Terbaru&rdquo; untuk memindai otomatis chat bot SHP Tools, atau upload file .TXT secara manual.</p>
+            <button class="btn btn-purple" id="btnEmptyRefresh" type="button">🔄 Refresh FP Terbaru</button>
+            <button class="btn btn-green" id="btnEmptyInput" type="button">+ Input / Upload .TXT</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ============ MODAL GITHUB CONFIG ============ -->
+    <div class="modal-back" id="ghModal" role="dialog" aria-modal="true" aria-labelledby="ghModalTitle">
+      <div class="modal">
+        <h3 id="ghModalTitle">Pengaturan Koneksi GitHub</h3>
+        <p class="msub">Hubungkan Mini App dengan repository GitHub Anda agar tombol <strong>🔄 Refresh FP Terbaru</strong> dapat memicu pemindaian chat bot SHP otomatis.</p>
+        <label class="flab" for="ghOwner">Username GitHub</label>
+        <input type="text" id="ghOwner" placeholder="Contoh: iqoo15ral" />
+        <label class="flab" for="ghRepo">Nama Repository</label>
+        <input type="text" id="ghRepo" value="fp-manager" placeholder="Contoh: fp-manager" />
+        <label class="flab" for="ghToken">GitHub Personal Access Token (PAT)</label>
+        <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+        <div class="mrow">
+          <button class="btn btn-outline" id="btnCancelGh" type="button">Batal</button>
+          <button class="btn btn-green" id="btnSaveGh" type="button">Simpan &amp; Sinkronkan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MODAL INPUT ============ -->
+    <div class="modal-back" id="inputModal" role="dialog" aria-modal="true" aria-labelledby="inputModalTitle">
+      <div class="modal">
+        <h3 id="inputModalTitle">Input Fingerprint dari Bot SHP</h3>
+        <p class="msub">Tempel isi pesan bot atau isi file .TXT. Hanya baris berformat fingerprint bot SHP (mengandung <code>|</code>) yang diterima — baris lain ditolak otomatis, duplikat dilewati.</p>
+        <label class="flab" for="importFolder">Folder tujuan</label>
+        <select id="importFolder"></select>
+        <label class="flab" for="importLabel">Label / TRX</label>
+        <input type="text" id="importLabel" value="fingerprint-spesial" />
+        <label class="flab" for="importText">Tempel teks di sini</label>
+        <textarea id="importText" placeholder="Fingerprint spesial!&#10;xxxx|yyyy|zzzz|08|2&#10;&#10;— atau tempel isi file fingerprint_*.txt —"></textarea>
+        <label class="flab">Atau pilih file</label>
+        <label class="file-pick" for="importFile">📄 Upload file .TXT</label>
+        <input type="file" id="importFile" class="hidden-input" accept=".txt,text/plain" multiple />
+        <div class="import-result" id="importResult"></div>
+        <div class="mrow">
+          <button class="btn btn-outline" id="btnCancelImport" type="button">Tutup</button>
+          <button class="btn btn-green" id="btnDoImport" type="button">Impor Sekarang</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MODAL LIHAT ============ -->
+    <div class="modal-back" id="viewModal" role="dialog" aria-modal="true" aria-labelledby="viewModalTitle">
+      <div class="modal">
+        <h3 id="viewModalTitle">Detail Fingerprint</h3>
+        <p class="msub">Kode lengkap fingerprint ini.</p>
+        <div class="fp-full" id="viewFp"></div>
+        <dl class="meta-list" id="viewMeta"></dl>
+        <div class="mrow">
+          <button class="btn btn-outline" id="btnCloseView" type="button">Tutup</button>
+          <button class="btn btn-dark" id="btnCopyView" type="button">Salin Kode</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MODAL KONFIRMASI ============ -->
+    <div class="modal-back" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal">
+        <h3 id="confirmTitle">Konfirmasi</h3>
+        <p class="msub" id="confirmText"></p>
+        <div class="mrow">
+          <button class="btn btn-outline" id="btnConfirmNo" type="button">Batal</button>
+          <button class="btn" id="btnConfirmYes" type="button" style="background:var(--danger);color:#fff">Ya, Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MODAL TAMBAH FOLDER ============ -->
+    <div class="modal-back" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+      <div class="modal">
+        <h3 id="folderModalTitle">Tambah Folder</h3>
+        <p class="msub">Folder baru muncul di sidebar, di bawah folder Gratis.</p>
+        <label class="flab" for="newFolderName">Nama folder</label>
+        <input type="text" id="newFolderName" placeholder="Contoh: Cadangan" />
+        <div class="mrow">
+          <button class="btn btn-outline" id="btnCancelFolder" type="button">Batal</button>
+          <button class="btn btn-green" id="btnDoAddFolder" type="button">Tambah</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      "use strict";
+      if (window.Telegram && window.Telegram.WebApp) {
+        try {
+          window.Telegram.WebApp.ready();
+          window.Telegram.WebApp.expand();
+        } catch (e) {}
+      }
+
+      var MONTHS = [
+        { id: "2026-01", name: "Januari", num: "01" }, { id: "2026-02", name: "Februari", num: "02" },
+        { id: "2026-03", name: "Maret", num: "03" }, { id: "2026-04", name: "April", num: "04" },
+        { id: "2026-05", name: "Mei", num: "05" }, { id: "2026-06", name: "Juni", num: "06" },
+        { id: "2026-07", name: "Juli", num: "07" }, { id: "2026-08", name: "Agustus", num: "08" },
+        { id: "2026-09", name: "September", num: "09" }, { id: "2026-10", name: "Oktober", num: "10" },
+        { id: "2026-11", name: "November", num: "11" }, { id: "2026-12", name: "Desember", num: "12" }
+      ];
+      var MONTH_SHORT = { "01":"Jan","02":"Feb","03":"Mar","04":"Apr","05":"Mei","06":"Jun","07":"Jul","08":"Agu","09":"Sep","10":"Okt","11":"Nov","12":"Des" };
+      var idCounter = 0;
+      function nextId() { idCounter += 1; return "fp" + Date.now().toString(36) + idCounter; }
+
+      var state = {
+        activeFolder: "all",
+        customFolders: [],
+        items: [],
+        search: "",
+        statusFilter: "all",
+        viewFull: false
+      };
+
+      var STORAGE_KEY = "fingerprint-manager-kosong-v2";
+      var GH_CFG_KEY = "fp_github_config_v1";
+
+      function saveData() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            app: "fingerprint-manager", version: 2, savedAt: new Date().toISOString(),
+            customFolders: state.customFolders, items: state.items
+          }));
+          var ind = document.getElementById("saveIndicator");
+          if (ind) {
+            var d = new Date();
+            function p(n) { return ("0" + n).slice(-2); }
+            ind.textContent = "Tersimpan otomatis • " + p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+          }
+        } catch (e) {}
+      }
+
+      function loadData() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.items)) return;
+          state.items = data.items.filter(function (it) { return it && typeof it.fp === "string" && typeof it.folder === "string"; });
+          state.customFolders = Array.isArray(data.customFolders) ? data.customFolders : [];
+        } catch (e) {}
+      }
+      loadData();
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      var toastTimer = null;
+      function toast(msg) {
+        var t = $("toast"); t.textContent = msg; t.classList.add("show");
+        clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3000);
+      }
+      function folderName(fid) {
+        if (fid === "all") return "Semua Bulan";
+        if (fid === "gratis") return "Gratis";
+        for (var i = 0; i < MONTHS.length; i++) if (MONTHS[i].id === fid) return MONTHS[i].name + " 2026";
+        for (var j = 0; j < state.customFolders.length; j++) if (state.customFolders[j].id === fid) return state.customFolders[j].name;
+        return fid;
+      }
+      function archLabel(fid) {
+        if (fid === "all") return "Arsip Tahun 2026";
+        if (fid === "gratis") return "Arsip Gratis";
+        if (fid.indexOf("2026-") === 0) return "Arsip Bulan " + fid;
+        return "Arsip Folder";
+      }
+      function countIn(fid) {
+        if (fid === "all") return state.items.length;
+        return state.items.filter(function (it) { return it.folder === fid; }).length;
+      }
+      function todayLabel() {
+        var d = new Date();
+        var dd = ("0" + d.getDate()).slice(-2);
+        return dd + " " + (MONTH_SHORT[("0" + (d.getMonth() + 1)).slice(-2)] || "") + " " + d.getFullYear();
+      }
+      function timeLabel(iso) {
+        if (!iso) return "";
+        var d = new Date(iso);
+        function p(n) { return ("0" + n).slice(-2); }
+        return p(d.getHours()) + "." + p(d.getMinutes()) + "." + p(d.getSeconds());
+      }
+      function copyText(text, done) {
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta); if (done) done();
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { if (done) done(); }, fallback);
+        } else { fallback(); }
+      }
+      function downloadFile(name, content, mime) {
+        var blob = new Blob([content], { type: mime || "text/plain;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url; a.download = name; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 400);
+      }
+
+      function parseFingerprintLine(raw) {
+        var line = String(raw || "").trim();
+        if (!line || line.indexOf("|") < 0 || line.length < 50) return null;
+        if (!/[A-Za-z0-9+/]{20,}={0,2}/.test(line)) return null;
+        var parts = line.split("|");
+        if (parts.length < 5) return null;
+        var trx = "";
+        if (parts.length >= 6) {
+          var first = parts[0];
+          var second = parts[1] || "";
+          if (first.length <= 32 && !/[+/=]/.test(first) && /={1,2}$/.test(second) && second.length >= 20) {
+            trx = first; line = parts.slice(1).join("|"); parts = line.split("|");
+          }
+        }
+        if (parts.length < 5) return null;
+        return { fp: line, trx: trx };
+      }
+      function extractFromText(text) {
+        var out = [], rejected = 0;
+        String(text || "").split(/\r?\n/).forEach(function (row) {
+          var t = row.trim();
+          if (!t) return;
+          if (/fingerprint spesial/i.test(t) && t.indexOf("|") < 0) return;
+          var parsed = parseFingerprintLine(t);
+          if (parsed) out.push(parsed); else rejected += 1;
+        });
+        return { found: out, rejected: rejected };
+      }
+
+      var ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>';
+      var ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+      var ICON_RESET = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+      var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+      var ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7"/></svg>';
+      var ICON_CHECK = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6"/></svg>';
+
+      function allFolders() {
+        var list = [{ id: "all", name: "Semua Bulan (2026)", num: "" }];
+        MONTHS.forEach(function (m) { list.push({ id: m.id, name: m.name, num: m.num }); });
+        list.push({ id: "gratis", name: "Gratis", num: "★" });
+        state.customFolders.forEach(function (f) { list.push({ id: f.id, name: f.name, num: "•" }); });
+        return list;
+      }
+      function renderSidebar() {
+        var wrap = $("folderList"); wrap.innerHTML = "";
+        allFolders().forEach(function (f) {
+          var c = countIn(f.id);
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "folder-item" + (state.activeFolder === f.id ? " active" : "");
+          b.innerHTML = '<span class="num">' + esc(f.num) + "</span>" + ICON_FOLDER +
+            '<span class="fname">' + esc(f.name) + "</span>" +
+            '<span class="cnt' + (c > 0 ? " has" : "") + '"><span class="dot"></span>' + c + "</span>";
+          b.addEventListener("click", function () {
+            state.activeFolder = f.id; render();
+          });
+          wrap.appendChild(b);
+        });
+        $("totalItemsLabel").textContent = state.items.length + " item";
+        var sel = $("importFolder"); var cur = sel.value;
+        sel.innerHTML = "";
+        allFolders().forEach(function (f) {
+          if (f.id === "all") return;
+          var o = document.createElement("option");
+          o.value = f.id; o.textContent = folderName(f.id); sel.appendChild(o);
+        });
+        if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
+        else if (state.activeFolder !== "all") sel.value = state.activeFolder;
+      }
+      function visibleItems() {
+        var q = state.search.trim().toLowerCase();
+        return state.items.filter(function (it) {
+          if (state.activeFolder !== "all" && it.folder !== state.activeFolder) return false;
+          if (state.statusFilter === "todo" && it.copied) return false;
+          if (state.statusFilter === "done" && !it.copied) return false;
+          if (q) {
+            var hay = (it.fp + " " + it.label + " " + it.trx + " " + it.note).toLowerCase();
+            if (hay.indexOf(q) < 0) return false;
+          }
+          return true;
+        });
+      }
+      function render() {
+        renderSidebar();
+        $("pageTitle").textContent = state.activeFolder === "all" ? "Semua Bulan 2026" : folderName(state.activeFolder);
+        $("archBadge").textContent = archLabel(state.activeFolder);
+        var rows = visibleItems();
+        $("statTotal").textContent = rows.length;
+        $("statTodo").textContent = rows.filter(function (r) { return !r.copied; }).length;
+        $("statDone").textContent = rows.filter(function (r) { return r.copied; }).length;
+        $("viewLabel").textContent = state.viewFull ? "Lengkap" : "Ringkas";
+        $("tableCard").classList.toggle("view-full", state.viewFull);
+        var wrap = $("rows"); wrap.innerHTML = "";
+        rows.forEach(function (it, idx) {
+          var row = document.createElement("div");
+          row.className = "trow item" + (it.copied ? " copied" : "");
+          var labelLine = it.label + (it.trx ? " • " + it.trx : "");
+          var noteUp = (it.note || "").toUpperCase();
+          row.innerHTML =
+            '<div class="cell-num">' + (idx + 1) + "</div>" +
+            '<div class="cell-month"><span class="mname">' + esc(folderName(it.folder)) + "</span>" +
+            '<span class="mdate">🗓 ' + esc(it.dateLabel || "") + "</span>" +
+            '<span class="mlabel">' + esc(labelLine) + "</span></div>" +
+            '<div>' + (it.copied ? '<span class="copied-ribbon">' + ICON_CHECK + " SUDAH DISALIN</span>" : "") +
+            '<button type="button" class="fp-chip" title="Klik untuk menyalin">' + esc(it.fp) + "</button></div>" +
+            '<div><textarea class="note-input' + (it.note ? " has-note" : "") + '" rows="1" placeholder="Tulis catatan dipakai untuk apa..." aria-label="Catatan penggunaan">' + esc(it.note) + "</textarea>" +
+            '<div class="note-chips">' +
+              '<button type="button" class="note-chip chip-bbh' + (noteUp.indexOf("BBH") >= 0 ? " on" : "") + '">BBH</button>' +
+              '<button type="button" class="note-chip chip-vip' + (noteUp.indexOf("VIP") >= 0 ? " on" : "") + '">VIP</button>' +
+            "</div></div>" +
+            '<div>' + (it.copied
+              ? '<span class="status-pill done">' + ICON_CHECK + " Sudah Disalin</span>" + (it.copiedAt ? '<span class="status-time">' + timeLabel(it.copiedAt) + "</span>" : '<span class="status-time">jam tidak tercatat</span>')
+              : '<span class="status-pill todo">Belum Disalin</span>') + "</div>" +
+            '<div class="actions">' +
+              '<button type="button" class="btn-copy' + (it.copied ? " again" : "") + '">' + ICON_COPY + (it.copied ? "Salin Lagi" : "Salin") + "</button>" +
+              '<button type="button" class="icon-btn act-reset" title="Reset status jadi Belum Disalin" aria-label="Reset status">' + ICON_RESET + "</button>" +
+              '<button type="button" class="icon-btn act-view" title="Lihat kode lengkap" aria-label="Lihat detail">' + ICON_EYE + "</button>" +
+              '<button type="button" class="icon-btn danger act-del" title="Hapus fingerprint" aria-label="Hapus">' + ICON_TRASH + "</button>" +
+            "</div>";
+          row.querySelector(".fp-chip").addEventListener("click", function () { doCopy(it); });
+          row.querySelector(".btn-copy").addEventListener("click", function () { doCopy(it); });
+          row.querySelector(".act-reset").addEventListener("click", function () {
+            it.copied = false; it.copiedAt = null; saveData(); render(); toast("Status direset: Belum Disalin");
+          });
+          row.querySelector(".act-view").addEventListener("click", function () { openView(it); });
+          row.querySelector(".act-del").addEventListener("click", function () {
+            openConfirm("Hapus fingerprint ini?", "Kode " + it.fp.slice(0, 42) + "… akan dihapus dari folder " + folderName(it.folder) + ".", function () {
+              state.items = state.items.filter(function (x) { return x.id !== it.id; });
+              saveData(); render(); toast("Fingerprint dihapus");
+            });
+          });
+          var noteEl = row.querySelector(".note-input");
+          var noteSaveTimer = null;
+          noteEl.addEventListener("input", function () {
+            it.note = noteEl.value;
+            noteEl.classList.toggle("has-note", !!noteEl.value.trim());
+            clearTimeout(noteSaveTimer);
+            noteSaveTimer = setTimeout(saveData, 400);
+          });
+          noteEl.addEventListener("change", function () {
+            it.note = noteEl.value.trim();
+            noteEl.value = it.note;
+            noteEl.classList.toggle("has-note", !!it.note);
+            clearTimeout(noteSaveTimer); saveData();
+            toast("Catatan tersimpan otomatis");
+          });
+          function bindNoteChip(sel, tag) {
+            row.querySelector(sel).addEventListener("click", function () {
+              var cur = it.note || "";
+              var has = cur.toUpperCase().indexOf(tag) >= 0;
+              if (has) {
+                it.note = cur.split(",").map(function (s) { return s.trim(); }).filter(function (s) { return s && s.toUpperCase() !== tag; }).join(", ");
+              } else {
+                it.note = cur ? cur.replace(/[\s,]+$/, "") + ", " + tag : tag;
+              }
+              saveData(); render();
+              toast(has ? "Catatan " + tag + " dihapus" : "Catatan ditandai " + tag);
+            });
+          }
+          bindNoteChip(".chip-bbh", "BBH");
+          bindNoteChip(".chip-vip", "VIP");
+          wrap.appendChild(row);
+        });
+        var empty = $("emptyState");
+        if (rows.length === 0) {
+          empty.hidden = false;
+          if (state.items.length > 0 && (state.search || state.statusFilter !== "all")) {
+            $("emptyTitle").textContent = "Tidak ada yang cocok";
+            $("emptyText").textContent = "Tidak ada fingerprint yang cocok dengan pencarian / filter ini. Coba kata kunci atau status lain.";
+          } else {
+            $("emptyTitle").textContent = "Folder ini masih kosong";
+            $("emptyText").textContent = "Klik tombol “🔄 Refresh FP Terbaru” untuk memindai otomatis chat bot SHP Tools, atau upload file .TXT secara manual.";
+          }
+        } else { empty.hidden = true; }
+      }
+
+      function doCopy(it) {
+        copyText(it.fp, function () {
+          it.copied = true; it.copiedAt = new Date().toISOString();
+          saveData(); render(); toast("Kode tersalin & ditandai Sudah Disalin");
+        });
+      }
+      var viewItem = null;
+      function openView(it) {
+        viewItem = it;
+        $("viewFp").textContent = it.fp;
+        $("viewMeta").innerHTML =
+          "<div><dt>Bulan</dt><dd>" + esc(folderName(it.folder)) + "</dd></div>" +
+          "<div><dt>Tanggal</dt><dd>" + esc(it.dateLabel || "-") + "</dd></div>" +
+          "<div><dt>Label / TRX</dt><dd>" + esc(it.label + (it.trx ? " • " + it.trx : "")) + "</dd></div>" +
+          "<div><dt>Status</dt><dd>" + (it.copied ? "Sudah Disalin" + (it.copiedAt ? " pukul " + timeLabel(it.copiedAt) : "") : "Belum Disalin") + "</dd></div>" +
+          "<div><dt>Catatan</dt><dd>" + esc(it.note || "-") + "</dd></div>";
+        $("viewModal").classList.add("open");
+      }
+      var confirmCb = null;
+      function openConfirm(title, text, cb) {
+        $("confirmTitle").textContent = title; $("confirmText").textContent = text;
+        confirmCb = cb; $("confirmModal").classList.add("open");
+      }
+      function closeModal(id) { $(id).classList.remove("open"); }
+
+      function openImport() {
+        var sel = $("importFolder");
+        if (state.activeFolder !== "all") sel.value = state.activeFolder;
+        $("importLabel").value = sel.value === "gratis" ? "fingerprint-gratis" : "fingerprint-spesial";
+        $("importResult").style.display = "none";
+        $("inputModal").classList.add("open");
+      }
+      function doImport() {
+        var target = $("importFolder").value;
+        var label = $("importLabel").value.trim() || (target === "gratis" ? "fingerprint-gratis" : "fingerprint-spesial");
+        var res = extractFromText($("importText").value);
+        var existing = {};
+        state.items.forEach(function (it) { existing[it.fp] = true; });
+        var added = 0, dup = 0;
+        res.found.forEach(function (p) {
+          if (existing[p.fp]) { dup += 1; return; }
+          existing[p.fp] = true;
+          state.items.push({
+            id: nextId(), fp: p.fp, folder: target, label: label, trx: p.trx,
+            note: "", copied: false, copiedAt: null, dateLabel: todayLabel()
+          });
+          added += 1;
+        });
+        var box = $("importResult");
+        box.style.display = "block";
+        box.innerHTML = "Ditambahkan: <strong>" + added + "</strong> &bull; Duplikat dilewati: <strong>" + dup +
+          "</strong> &bull; Baris ditolak (bukan format bot SHP): <strong>" + res.rejected + "</strong>";
+        if (added > 0) { $("importText").value = ""; state.activeFolder = target; saveData(); render(); toast(added + " fingerprint ditambahkan ke " + folderName(target)); }
+        else { toast("Tidak ada fingerprint baru yang ditambahkan"); }
+      }
+
+      /* ================= GITHUB ACTIONS & AUTO-SYNC ================= */
+      function getGhConfig() {
+        try { return JSON.parse(localStorage.getItem(GH_CFG_KEY)) || {}; } catch (e) { return {}; }
+      }
+      function openGhModal() {
+        var cfg = getGhConfig();
+        $("ghOwner").value = cfg.owner || "";
+        $("ghRepo").value = cfg.repo || "fp-manager";
+        $("ghToken").value = cfg.token || "";
+        $("ghModal").classList.add("open");
+      }
+      function saveGhModal() {
+        var owner = $("ghOwner").value.trim();
+        var repo = $("ghRepo").value.trim() || "fp-manager";
+        var token = $("ghToken").value.trim();
+        if (!owner || !repo || !token) {
+          toast("Mohon lengkapi Username, Nama Repo, dan Token GitHub");
+          return;
+        }
+        localStorage.setItem(GH_CFG_KEY, JSON.stringify({ owner: owner, repo: repo, token: token }));
+        closeModal("ghModal");
+        toast("Koneksi GitHub disimpan!");
+        pullFromGitHub(true);
+      }
+
+      function mergeServerItems(serverItems, serverFolders) {
+        var mapByFp = {};
+        state.items.forEach(function (it) { mapByFp[it.fp] = it; });
+
+        var added = 0, dup = 0;
+        (serverItems || []).forEach(function (sItem) {
+          if (!sItem || !sItem.fp) return;
+          if (mapByFp[sItem.fp]) {
+            dup += 1;
+            if (!mapByFp[sItem.fp].trx && sItem.trx) mapByFp[sItem.fp].trx = sItem.trx;
+          } else {
+            state.items.push(sItem);
+            mapByFp[sItem.fp] = sItem;
+            added += 1;
+          }
+        });
+
+        if (Array.isArray(serverFolders) && serverFolders.length > state.customFolders.length) {
+          state.customFolders = serverFolders;
+        }
+        saveData();
+        render();
+        return { added: added, dup: dup };
+      }
+
+      async function pullFromGitHub(showToast) {
+        var cfg = getGhConfig();
+        try {
+          var res;
+          if (cfg.owner && cfg.repo && cfg.token) {
+            var apiUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/contents/data_fp.json?t=" + Date.now();
+            res = await fetch(apiUrl, {
+              headers: {
+                "Authorization": "Bearer " + cfg.token,
+                "Accept": "application/vnd.github.v3.raw"
+              }
+            });
+          } else {
+            res = await fetch("./data_fp.json?t=" + Date.now());
+          }
+          if (!res || !res.ok) return null;
+          var data = await res.json();
+          var result = mergeServerItems(data.items, data.customFolders);
+          if (showToast) {
+            toast("Sinkron selesai: +" + result.added + " FP baru (" + result.dup + " duplikat dilewati)");
+          }
+          return data;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function triggerRefreshBot() {
+        var cfg = getGhConfig();
+        if (!cfg.owner || !cfg.repo || !cfg.token) {
+          openGhModal();
+          return;
+        }
+
+        var btns = [$("btnRefreshBot"), $("btnRefreshSide"), $("btnEmptyRefresh")];
+        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "⏳ Memindai Chat Bot..."; } });
+        toast("Memerintahkan GitHub memindai chat & file .TXT terbaru...");
+
+        try {
+          var prevData = await pullFromGitHub(false);
+          var prevSavedAt = prevData ? prevData.savedAt : "";
+
+          var dispatchUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/actions/workflows/scan_fp.yml/dispatches";
+          var res = await fetch(dispatchUrl, {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + cfg.token,
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ ref: "main" })
+          });
+
+          if (!res.ok) throw new Error("Gagal memicu workflow GitHub");
+
+          var attempts = 0;
+          var poll = setInterval(async function () {
+            attempts += 1;
+            var latest = await pullFromGitHub(false);
+            if ((latest && latest.savedAt && latest.savedAt !== prevSavedAt) || attempts >= 15) {
+              clearInterval(poll);
+              btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+              if (latest && latest.savedAt !== prevSavedAt) {
+                toast("Refresh selesai! +" + (latest.last_sync_added || 0) + " FP baru masuk (" + (latest.last_sync_dup || 0) + " duplikat dilewati)");
+              } else {
+                toast("Scan selesai — belum ada fingerprint baru di chat bot.");
+              }
+            }
+          }, 4000);
+        } catch (err) {
+          btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+          toast("Gagal memicu scan: pastikan Token & file scan_fp.yml sudah benar");
+        }
+      }
+
+      /* ================= EVENTS ================= */
+      $("btnRefreshBot").addEventListener("click", triggerRefreshBot);
+      $("btnRefreshSide").addEventListener("click", triggerRefreshBot);
+      $("btnEmptyRefresh").addEventListener("click", triggerRefreshBot);
+      $("btnGitConfig").addEventListener("click", openGhModal);
+      $("btnGitConfigSide").addEventListener("click", openGhModal);
+      $("btnCancelGh").addEventListener("click", function () { closeModal("ghModal"); });
+      $("btnSaveGh").addEventListener("click", saveGhModal);
+
+      $("btnInputTop").addEventListener("click", openImport);
+      $("btnInput").addEventListener("click", openImport);
+      $("btnEmptyInput").addEventListener("click", openImport);
+      $("btnCancelImport").addEventListener("click", function () { closeModal("inputModal"); });
+      $("btnDoImport").addEventListener("click", doImport);
+      $("importFolder").addEventListener("change", function () {
+        $("importLabel").value = this.value === "gratis" ? "fingerprint-gratis" : "fingerprint-spesial";
+      });
+      $("importFile").addEventListener("change", function () {
+        var files = Array.prototype.slice.call(this.files || []);
+        if (!files.length) return;
+        var pending = files.length, combined = "";
+        files.forEach(function (f) {
+          var r = new FileReader();
+          r.onload = function () {
+            combined += (combined ? "\n" : "") + String(r.result || "");
+            pending -= 1;
+            if (pending === 0) {
+              $("importText").value = combined;
+              toast(files.length + " file dimuat — klik Impor Sekarang");
+            }
+          };
+          r.readAsText(f);
+        });
+        this.value = "";
+      });
+      $("btnCloseView").addEventListener("click", function () { closeModal("viewModal"); });
+      $("btnCopyView").addEventListener("click", function () { if (viewItem) { doCopy(viewItem); closeModal("viewModal"); } });
+      $("btnConfirmNo").addEventListener("click", function () { closeModal("confirmModal"); confirmCb = null; });
+      $("btnConfirmYes").addEventListener("click", function () { var cb = confirmCb; confirmCb = null; closeModal("confirmModal"); if (cb) cb(); });
+      document.querySelectorAll(".modal-back").forEach(function (m) {
+        m.addEventListener("click", function (e) { if (e.target === m) m.classList.remove("open"); });
+      });
+      $("searchInput").addEventListener("input", function () { state.search = this.value; render(); });
+      $("statusFilter").addEventListener("change", function () { state.statusFilter = this.value; render(); });
+      $("viewToggle").addEventListener("click", function () { state.viewFull = !state.viewFull; render(); });
+      $("btnResetStatus").addEventListener("click", function () {
+        var scope = state.activeFolder === "all" ? state.items : state.items.filter(function (i) { return i.folder === state.activeFolder; });
+        scope.forEach(function (i) { i.copied = false; i.copiedAt = null; });
+        saveData(); render(); toast("Semua status di folder ini direset: Belum Disalin");
+      });
+      $("btnCopyAll").addEventListener("click", function () {
+        var rows = visibleItems();
+        if (!rows.length) { toast("Tidak ada fingerprint untuk disalin"); return; }
+        copyText(rows.map(function (r) { return r.fp; }).join("\n"), function () {
+          var now = new Date().toISOString();
+          rows.forEach(function (r) { r.copied = true; r.copiedAt = now; });
+          saveData(); render(); toast(rows.length + " kode tersalin semua & ditandai Sudah Disalin");
+        });
+      });
+      $("btnExport").addEventListener("click", function () {
+        var rows = state.activeFolder === "all" ? state.items : state.items.filter(function (i) { return i.folder === state.activeFolder; });
+        if (!rows.length) { toast("Folder ini kosong, tidak ada yang diekspor"); return; }
+        var name = state.activeFolder === "all" ? "fingerprint_semua.txt"
+          : state.activeFolder === "gratis" ? "fingerprint_gratis.txt"
+          : "fingerprint_" + folderName(state.activeFolder).split(" ")[0].toLowerCase() + ".txt";
+        downloadFile(name, rows.map(function (r) { return r.fp; }).join("\n") + "\n");
+        toast("Export selesai: " + rows.length + " fingerprint di " + name);
+      });
+      $("btnBackup").addEventListener("click", function () {
+        var data = { app: "fingerprint-manager", version: 2, exportedAt: new Date().toISOString(), customFolders: state.customFolders, items: state.items };
+        downloadFile("backup_fingerprint_manager.json", JSON.stringify(data, null, 2), "application/json");
+        toast("Backup JSON diunduh (" + state.items.length + " item)");
+      });
+      $("btnRestore").addEventListener("click", function () { $("restoreFile").click(); });
+      $("restoreFile").addEventListener("change", function () {
+        var f = this.files && this.files[0]; this.value = "";
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function () {
+          try {
+            var data = JSON.parse(String(r.result || ""));
+            if (!data || !Array.isArray(data.items)) throw new Error("format");
+            state.items = data.items.filter(function (it) { return it && typeof it.fp === "string" && typeof it.folder === "string"; });
+            state.customFolders = Array.isArray(data.customFolders) ? data.customFolders : [];
+            state.activeFolder = "all"; saveData(); render();
+            toast("Restore berhasil: " + state.items.length + " fingerprint dimuat");
+          } catch (e) { toast("File backup tidak valid"); }
+        };
+        r.readAsText(f);
+      });
+      $("btnResetAll").addEventListener("click", function () {
+        openConfirm("Reset semua data?", "Semua fingerprint, catatan, dan folder tambahan akan dihapus dari perangkat ini.", function () {
+          state.items = []; state.customFolders = []; state.activeFolder = "all";
+          saveData(); render(); toast("Semua data sudah direset");
+        });
+      });
+      $("btnAddFolder").addEventListener("click", function () { $("newFolderName").value = ""; $("folderModal").classList.add("open"); });
+      $("btnCancelFolder").addEventListener("click", function () { closeModal("folderModal"); });
+      $("btnDoAddFolder").addEventListener("click", function () {
+        var name = $("newFolderName").value.trim();
+        if (!name) { toast("Isi dulu nama foldernya"); return; }
+        var id = "custom-" + Date.now().toString(36);
+        state.customFolders.push({ id: id, name: name });
+        state.activeFolder = id; closeModal("folderModal"); saveData(); render();
+        toast("Folder “" + name + "” ditambahkan");
+      });
+
+      render();
+      pullFromGitHub(false);
+    </script>
+  </body>
+</html>
