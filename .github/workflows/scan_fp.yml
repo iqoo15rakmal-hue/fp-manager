@@ -1,0 +1,39 @@
+name: Scan Fingerprint Baru
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-fingerprint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Telethon
+        run: pip install telethon
+
+      - name: Jalankan Scanner Bot SHP
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+          TARGET_BOT: ${{ secrets.TARGET_BOT }}
+        run: python sync_fp.py
+
+      - name: Simpan Hasil ke data_fp.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data_fp.json
+          git diff --staged --quiet || (git pull --rebase && git commit -m "Auto-sync fingerprint baru" && git push)
