@@ -910,106 +910,14 @@
       var activePollTimer = null;
 
       async function triggerRefreshBot() {
-        var cfg = getGhConfig();
-        if (!cfg.owner || !cfg.repo || !cfg.token) {
-          openGhModal();
-          return;
-        }
-
         $("scannerPanel").hidden = false;
-        renderScanProgress({
-          running: true,
-          percent: 1,
-          scanned_msgs: 0,
-          total_msgs: 0,
-          added: 0,
-          dup: 0,
-          current_fp: "Mengirim perintah scan ke GitHub Actions...",
-          logs: ["[INFO] Memicu workflow scan_fp.yml di server GitHub...", "[INFO] Menunggu container Python & Telethon menyala (~10 detik)..."]
-        });
-
         var btns = [$("btnRefreshBot"), $("btnRefreshSide"), $("btnEmptyRefresh")];
-        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "⏳ Memindai (0%)..."; } });
-
-        try {
-          var prevData = await pullFromGitHub(false);
-          var prevUpdatedAt = (prevData && prevData.scan_status && prevData.scan_status.updated_at) ? prevData.scan_status.updated_at : "";
-
-          var dispatchUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/actions/workflows/scan_fp.yml/dispatches";
-          var res = await fetch(dispatchUrl, {
-            method: "POST",
-            headers: {
-              "Authorization": "Bearer " + cfg.token,
-              "Accept": "application/vnd.github+json",
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ ref: "main" })
-          });
-
-          if (!res.ok) {
-            var errText = await res.text();
-            throw new Error("HTTP " + res.status + ": " + errText.slice(0, 120));
-          }
-
-          var sawNewUpdate = false;
-          var attempts = 0;
-          clearInterval(activePollTimer);
-
-          // Polling setiap 2.5 detik selama maksimal 5 menit (cukup untuk ratusan file .txt sejak awal 2026)
-          activePollTimer = setInterval(async function () {
-            attempts += 1;
-            var latest = await pullFromGitHub(false);
-            var st = latest && latest.scan_status ? latest.scan_status : null;
-
-            if (st && st.updated_at && st.updated_at !== prevUpdatedAt) {
-              sawNewUpdate = true;
-              var p = st.percent || 0;
-              btns.forEach(function (b) { if (b) b.textContent = "⏳ Memindai (" + p + "%)..."; });
-
-              if (!st.running && p >= 100) {
-                clearInterval(activePollTimer);
-                btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-                toast("Scan 100% Selesai! +" + (st.added || 0) + " FP baru (" + (st.dup || 0) + " duplikat dilewati)");
-                return;
-              }
-            } else if (!sawNewUpdate) {
-              // Pantau status container GitHub Actions saat masih booting
-              var runInfo = await checkWorkflowStatus(cfg);
-              if (runInfo) {
-                if (runInfo.status === "queued" || runInfo.status === "in_progress") {
-                  $("scanCurrentFp").textContent = "Status Server GitHub: " + runInfo.status.toUpperCase() + " (Menjalankan sync_fp.py...)";
-                } else if (runInfo.status === "completed" && runInfo.conclusion === "failure" && attempts > 4) {
-                  clearInterval(activePollTimer);
-                  btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-                  renderScanProgress({
-                    running: false, percent: 0, scanned_msgs: 0, total_msgs: 0, added: 0, dup: 0,
-                    current_fp: "Workflow gagal di GitHub Actions",
-                    logs: [
-                      "[ERROR] Workflow scan_fp.yml berhenti dengan status FAILURE.",
-                      "[SOLUSI 1] Pastikan 4 GitHub Secrets (TG_API_ID, TG_API_HASH, TG_SESSION, TARGET_BOT) sudah terisi benar.",
-                      "[SOLUSI 2] Pastikan file sync_fp.py dan .github/workflows/scan_fp.yml sudah diperbarui."
-                    ]
-                  });
-                  toast("Scan gagal di GitHub Actions — cek log di panel atas");
-                  return;
-                }
-              }
-            }
-
-            if (attempts >= 120) {
-              clearInterval(activePollTimer);
-              btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-              toast("Waktu pantau selesai — klik Refresh lagi jika masih ada sisa transaksi.");
-            }
-          }, 2500);
-        } catch (err) {
-          btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-          renderScanProgress({
-            running: false, percent: 0, scanned_msgs: 0, total_msgs: 0, added: 0, dup: 0,
-            current_fp: "Gagal memicu GitHub Actions",
-            logs: ["[ERROR] " + err.message, "[INFO] Pastikan Token GitHub (PAT) memiliki centang izin 'repo' dan 'workflow'."]
-          });
-          toast("Gagal memicu scan: periksa log di panel atas");
+        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "⚡ Sinkron Data Termux..."; } });
+        toast("Menarik 2800+ data fingerprint terbaru dari Termux...");
+        var latest = await pullFromGitHub(true);
+        btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+        if (latest && latest.scan_status) {
+          renderScanProgress(latest.scan_status);
         }
       }
 
