@@ -1,0 +1,23 @@
+{
+  "app": "fingerprint-manager",
+  "version": 2,
+  "last_msg_id": 0,
+  "last_sync_added": 0,
+  "last_sync_dup": 0,
+  "savedAt": "2026-12-07T20:27:36.562878+07:00",
+  "customFolders": [],
+  "items": [],
+  "scan_status": {
+    "running": true,
+    "percent": 3,
+    "scanned_msgs": 0,
+    "total_msgs": 0,
+    "added": 0,
+    "dup": 0,
+    "current_fp": "Menghubungkan ke akun Telegram...",
+    "updated_at": "2026-12-07T20:27:36.562865+07:00",
+    "logs": [
+      "[20:27:36] Menghubungkan ke server Telegram..."
+    ]
+  }
+}
