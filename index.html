@@ -79,6 +79,26 @@
       .arch-badge{font-size:11px;font-weight:700;color:#5b54d6;background:#e6e5fb;padding:3px 9px;border-radius:6px}
       .main-head .sub{margin:3px 0 0;color:var(--muted);font-size:12.5px}
       .head-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+      /* ---------- SCANNER PROGRESS & REALTIME LOG ---------- */
+      .scanner-panel{margin-top:16px;background:#0c1526;color:#e7ecf5;border:1px solid #1e2f4f;border-radius:var(--radius);padding:16px;box-shadow:0 10px 28px rgba(10,20,40,.18)}
+      .scanner-panel[hidden]{display:none}
+      .scan-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+      .scan-title{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;color:#fff}
+      .scan-pulse{width:9px;height:9px;border-radius:50%;background:#12b981;box-shadow:0 0 0 4px rgba(18,185,129,.25);animation:pulseDot 1.4s infinite}
+      @keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.25);opacity:.65}}
+      .scan-pct{font-family:"JetBrains Mono",monospace;font-size:16px;font-weight:800;color:#4ade80;background:#132342;padding:3px 10px;border-radius:8px;border:1px solid #223b69}
+      .progress-track{width:100%;height:11px;background:#16243e;border-radius:99px;overflow:hidden;margin-top:12px;border:1px solid #213559}
+      .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,#5b54d6,#12b981);border-radius:99px;transition:width .35s ease}
+      .scan-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:#9eb0cc}
+      .scan-current{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:#fbbf24;background:#131f38;padding:6px 10px;border-radius:8px;margin-top:8px;word-break:break-all;border:1px solid #1f3154}
+      .log-terminal{margin-top:10px;background:#070d19;border:1px solid #1a2945;border-radius:10px;padding:10px 12px;max-height:210px;overflow-y:auto;font-family:"JetBrains Mono",monospace;font-size:11.5px;line-height:1.65;color:#cbd5e1}
+      .log-line{word-break:break-all;padding:1px 0}
+      .log-line.new{color:#4ade80}
+      .log-line.dup{color:#94a3b8}
+      .log-line.file{color:#60a5fa;font-weight:600}
+      .log-line.err{color:#f87171;font-weight:700}
+
       .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px}
       .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 12px;position:relative}
       .stat .lab{font-size:10.5px;letter-spacing:.1em;color:var(--muted);font-weight:700}
@@ -197,7 +217,7 @@
           </div>
           <div>
             <h1>Fingerprint Manager</h1>
-            <p>Telegram Mini App &bull; Auto-Sync</p>
+            <p>Telegram Mini App &bull; Live Log</p>
           </div>
         </div>
 
@@ -222,7 +242,6 @@
           <button class="btn-side" id="btnGitConfigSide" type="button" style="width:100%;margin-top:8px">⚙️ Pengaturan Koneksi GitHub</button>
           <button class="btn-reset" id="btnResetAll" type="button">Reset Semua Data</button>
           <p class="save-ind" id="saveIndicator">Auto-save aktif di perangkat ini</p>
-          <p class="side-hint">Klik Refresh FP Terbaru untuk memindai chat &amp; file .TXT terbaru dari bot SHP Tools dan menyortirnya otomatis sesuai bulan pembelian.</p>
         </div>
       </aside>
 
@@ -235,12 +254,38 @@
           </div>
           <div class="head-actions">
             <button class="btn btn-purple" id="btnRefreshBot" type="button">🔄 Refresh FP Terbaru</button>
+            <button class="btn btn-outline" id="btnToggleLog" type="button">📋 Log Pemindai</button>
             <button class="btn btn-outline" id="btnGitConfig" type="button">⚙️ GitHub</button>
             <button class="btn btn-green" id="btnInput" type="button">+ Input / Upload .TXT</button>
             <button class="btn btn-dark" id="btnCopyAll" type="button">Salin Semua</button>
             <button class="btn btn-outline" id="btnExport" type="button">Export .TXT Bulan Ini</button>
           </div>
         </div>
+
+        <!-- ============ PANEL PROGRESS PERSEN & LOG REALTIME ============ -->
+        <section class="scanner-panel" id="scannerPanel" hidden aria-label="Proses Pemindai">
+          <div class="scan-top">
+            <div class="scan-title">
+              <span class="scan-pulse" id="scanPulse"></span>
+              <span id="scanStatusTitle">Memindai Chat &amp; File .TXT Bot SHP Tools...</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="scan-pct" id="scanPercent">0%</span>
+              <button class="btn btn-outline" id="btnHideLog" type="button" style="padding:4px 10px;min-height:28px;font-size:11.5px">Tutup</button>
+            </div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="scanProgressFill"></div>
+          </div>
+          <div class="scan-meta">
+            <span id="scanCounterText">Transaksi diperiksa: 0 / 0</span>
+            <span id="scanResultText">FP Baru: +0 &bull; Duplikat dilewati: 0</span>
+          </div>
+          <div class="scan-current" id="scanCurrentFp">Menunggu respons pemindai dari server GitHub...</div>
+          <div class="log-terminal" id="logTerminal">
+            <div class="log-line">Klik "🔄 Refresh FP Terbaru" untuk memulai pemindaian real-time...</div>
+          </div>
+        </section>
 
         <section class="stats" aria-label="Statistik">
           <div class="stat">
@@ -287,7 +332,7 @@
           <div id="rows"></div>
           <div class="empty" id="emptyState" hidden>
             <h3 id="emptyTitle">Folder ini masih kosong</h3>
-            <p id="emptyText">Klik tombol &ldquo;🔄 Refresh FP Terbaru&rdquo; untuk memindai otomatis chat bot SHP Tools, atau upload file .TXT secara manual.</p>
+            <p id="emptyText">Klik tombol &ldquo;🔄 Refresh FP Terbaru&rdquo; untuk memindai otomatis seluruh chat &amp; file .TXT sejak awal 2026, atau upload file .TXT secara manual.</p>
             <button class="btn btn-purple" id="btnEmptyRefresh" type="button">🔄 Refresh FP Terbaru</button>
             <button class="btn btn-green" id="btnEmptyInput" type="button">+ Input / Upload .TXT</button>
           </div>
@@ -299,9 +344,9 @@
     <div class="modal-back" id="ghModal" role="dialog" aria-modal="true" aria-labelledby="ghModalTitle">
       <div class="modal">
         <h3 id="ghModalTitle">Pengaturan Koneksi GitHub</h3>
-        <p class="msub">Hubungkan Mini App dengan repository GitHub Anda agar tombol <strong>🔄 Refresh FP Terbaru</strong> dapat memicu pemindaian chat bot SHP otomatis.</p>
+        <p class="msub">Hubungkan Mini App dengan repository GitHub Anda agar tombol <strong>🔄 Refresh FP Terbaru</strong> dapat memicu pemindaian chat &amp; membaca log secara real-time.</p>
         <label class="flab" for="ghOwner">Username GitHub</label>
-        <input type="text" id="ghOwner" placeholder="Contoh: iqoo15ral" />
+        <input type="text" id="ghOwner" value="iqoo15rakmal-hue" placeholder="Contoh: iqoo15rakmal-hue" />
         <label class="flab" for="ghRepo">Nama Repository</label>
         <input type="text" id="ghRepo" value="fp-manager" placeholder="Contoh: fp-manager" />
         <label class="flab" for="ghToken">GitHub Personal Access Token (PAT)</label>
@@ -667,7 +712,7 @@
             $("emptyText").textContent = "Tidak ada fingerprint yang cocok dengan pencarian / filter ini. Coba kata kunci atau status lain.";
           } else {
             $("emptyTitle").textContent = "Folder ini masih kosong";
-            $("emptyText").textContent = "Klik tombol “🔄 Refresh FP Terbaru” untuk memindai otomatis chat bot SHP Tools, atau upload file .TXT secara manual.";
+            $("emptyText").textContent = "Klik tombol “🔄 Refresh FP Terbaru” untuk memindai otomatis seluruh chat & file .TXT sejak awal 2026, atau upload file .TXT secara manual.";
           }
         } else { empty.hidden = true; }
       }
@@ -728,13 +773,48 @@
         else { toast("Tidak ada fingerprint baru yang ditambahkan"); }
       }
 
+      /* ================= PANEL PROGRESS & REAL-TIME LOG ================= */
+      function renderScanProgress(scanStatus, fallbackNote) {
+        var panel = $("scannerPanel");
+        if (!scanStatus && !fallbackNote) return;
+
+        var pct = (scanStatus && typeof scanStatus.percent === "number") ? scanStatus.percent : 0;
+        var running = scanStatus ? !!scanStatus.running : true;
+        var scanned = (scanStatus && scanStatus.scanned_msgs) || 0;
+        var total = (scanStatus && scanStatus.total_msgs) || 0;
+        var added = (scanStatus && scanStatus.added) || 0;
+        var dup = (scanStatus && scanStatus.dup) || 0;
+        var curFp = (scanStatus && scanStatus.current_fp) || fallbackNote || "Menyiapkan pemindai...";
+
+        $("scanPercent").textContent = pct + "%";
+        $("scanProgressFill").style.width = pct + "%";
+        $("scanPulse").style.background = running ? "#12b981" : "#60a5fa";
+        $("scanStatusTitle").textContent = running ? "Memindai Chat & File .TXT Bot SHP Tools..." : "Pemindaian Selesai (100%)";
+        $("scanCounterText").textContent = "Transaksi diperiksa: " + scanned + " / " + total;
+        $("scanResultText").innerHTML = "FP Baru: <strong>+" + added + "</strong> &bull; Duplikat dilewati: <strong>" + dup + "</strong>";
+        $("scanCurrentFp").textContent = "Sedang dicek: " + curFp;
+
+        if (scanStatus && Array.isArray(scanStatus.logs) && scanStatus.logs.length > 0) {
+          var term = $("logTerminal");
+          term.innerHTML = scanStatus.logs.map(function (line) {
+            var cls = "log-line";
+            if (line.indexOf("[BARU") >= 0 || line.indexOf("Selesai 100%") >= 0) cls += " new";
+            else if (line.indexOf("[DUPLIKAT]") >= 0) cls += " dup";
+            else if (line.indexOf("Membaca file:") >= 0 || line.indexOf("Membaca teks:") >= 0) cls += " file";
+            else if (line.indexOf("ERROR") >= 0) cls += " err";
+            return '<div class="' + cls + '">' + esc(line) + "</div>";
+          }).join("");
+          term.scrollTop = term.scrollHeight;
+        }
+      }
+
       /* ================= GITHUB ACTIONS & AUTO-SYNC ================= */
       function getGhConfig() {
         try { return JSON.parse(localStorage.getItem(GH_CFG_KEY)) || {}; } catch (e) { return {}; }
       }
       function openGhModal() {
         var cfg = getGhConfig();
-        $("ghOwner").value = cfg.owner || "";
+        $("ghOwner").value = cfg.owner || "iqoo15rakmal-hue";
         $("ghRepo").value = cfg.repo || "fp-manager";
         $("ghToken").value = cfg.token || "";
         $("ghModal").classList.add("open");
@@ -783,19 +863,23 @@
         try {
           var res;
           if (cfg.owner && cfg.repo && cfg.token) {
-            var apiUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/contents/data_fp.json?t=" + Date.now();
+            var apiUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/contents/data_fp.json?ref=main&t=" + Date.now();
             res = await fetch(apiUrl, {
+              cache: "no-store",
               headers: {
                 "Authorization": "Bearer " + cfg.token,
                 "Accept": "application/vnd.github.v3.raw"
               }
             });
           } else {
-            res = await fetch("./data_fp.json?t=" + Date.now());
+            res = await fetch("./data_fp.json?t=" + Date.now(), { cache: "no-store" });
           }
           if (!res || !res.ok) return null;
           var data = await res.json();
           var result = mergeServerItems(data.items, data.customFolders);
+          if (data.scan_status) {
+            renderScanProgress(data.scan_status);
+          }
           if (showToast) {
             toast("Sinkron selesai: +" + result.added + " FP baru (" + result.dup + " duplikat dilewati)");
           }
@@ -805,6 +889,26 @@
         }
       }
 
+      async function checkWorkflowStatus(cfg) {
+        try {
+          var runUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/actions/runs?per_page=1&t=" + Date.now();
+          var res = await fetch(runUrl, {
+            cache: "no-store",
+            headers: {
+              "Authorization": "Bearer " + cfg.token,
+              "Accept": "application/vnd.github+json"
+            }
+          });
+          if (!res.ok) return null;
+          var data = await res.json();
+          return (data.workflow_runs && data.workflow_runs[0]) ? data.workflow_runs[0] : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      var activePollTimer = null;
+
       async function triggerRefreshBot() {
         var cfg = getGhConfig();
         if (!cfg.owner || !cfg.repo || !cfg.token) {
@@ -812,13 +916,24 @@
           return;
         }
 
+        $("scannerPanel").hidden = false;
+        renderScanProgress({
+          running: true,
+          percent: 1,
+          scanned_msgs: 0,
+          total_msgs: 0,
+          added: 0,
+          dup: 0,
+          current_fp: "Mengirim perintah scan ke GitHub Actions...",
+          logs: ["[INFO] Memicu workflow scan_fp.yml di server GitHub...", "[INFO] Menunggu container Python & Telethon menyala (~10 detik)..."]
+        });
+
         var btns = [$("btnRefreshBot"), $("btnRefreshSide"), $("btnEmptyRefresh")];
-        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "⏳ Memindai Chat Bot..."; } });
-        toast("Memerintahkan GitHub memindai chat & file .TXT terbaru...");
+        btns.forEach(function (b) { if (b) { b.disabled = true; b.textContent = "⏳ Memindai (0%)..."; } });
 
         try {
           var prevData = await pullFromGitHub(false);
-          var prevSavedAt = prevData ? prevData.savedAt : "";
+          var prevUpdatedAt = (prevData && prevData.scan_status && prevData.scan_status.updated_at) ? prevData.scan_status.updated_at : "";
 
           var dispatchUrl = "https://api.github.com/repos/" + cfg.owner + "/" + cfg.repo + "/actions/workflows/scan_fp.yml/dispatches";
           var res = await fetch(dispatchUrl, {
@@ -831,25 +946,70 @@
             body: JSON.stringify({ ref: "main" })
           });
 
-          if (!res.ok) throw new Error("Gagal memicu workflow GitHub");
+          if (!res.ok) {
+            var errText = await res.text();
+            throw new Error("HTTP " + res.status + ": " + errText.slice(0, 120));
+          }
 
+          var sawNewUpdate = false;
           var attempts = 0;
-          var poll = setInterval(async function () {
+          clearInterval(activePollTimer);
+
+          // Polling setiap 2.5 detik selama maksimal 5 menit (cukup untuk ratusan file .txt sejak awal 2026)
+          activePollTimer = setInterval(async function () {
             attempts += 1;
             var latest = await pullFromGitHub(false);
-            if ((latest && latest.savedAt && latest.savedAt !== prevSavedAt) || attempts >= 15) {
-              clearInterval(poll);
-              btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-              if (latest && latest.savedAt !== prevSavedAt) {
-                toast("Refresh selesai! +" + (latest.last_sync_added || 0) + " FP baru masuk (" + (latest.last_sync_dup || 0) + " duplikat dilewati)");
-              } else {
-                toast("Scan selesai — belum ada fingerprint baru di chat bot.");
+            var st = latest && latest.scan_status ? latest.scan_status : null;
+
+            if (st && st.updated_at && st.updated_at !== prevUpdatedAt) {
+              sawNewUpdate = true;
+              var p = st.percent || 0;
+              btns.forEach(function (b) { if (b) b.textContent = "⏳ Memindai (" + p + "%)..."; });
+
+              if (!st.running && p >= 100) {
+                clearInterval(activePollTimer);
+                btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+                toast("Scan 100% Selesai! +" + (st.added || 0) + " FP baru (" + (st.dup || 0) + " duplikat dilewati)");
+                return;
+              }
+            } else if (!sawNewUpdate) {
+              // Pantau status container GitHub Actions saat masih booting
+              var runInfo = await checkWorkflowStatus(cfg);
+              if (runInfo) {
+                if (runInfo.status === "queued" || runInfo.status === "in_progress") {
+                  $("scanCurrentFp").textContent = "Status Server GitHub: " + runInfo.status.toUpperCase() + " (Menjalankan sync_fp.py...)";
+                } else if (runInfo.status === "completed" && runInfo.conclusion === "failure" && attempts > 4) {
+                  clearInterval(activePollTimer);
+                  btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+                  renderScanProgress({
+                    running: false, percent: 0, scanned_msgs: 0, total_msgs: 0, added: 0, dup: 0,
+                    current_fp: "Workflow gagal di GitHub Actions",
+                    logs: [
+                      "[ERROR] Workflow scan_fp.yml berhenti dengan status FAILURE.",
+                      "[SOLUSI 1] Pastikan 4 GitHub Secrets (TG_API_ID, TG_API_HASH, TG_SESSION, TARGET_BOT) sudah terisi benar.",
+                      "[SOLUSI 2] Pastikan file sync_fp.py dan .github/workflows/scan_fp.yml sudah diperbarui."
+                    ]
+                  });
+                  toast("Scan gagal di GitHub Actions — cek log di panel atas");
+                  return;
+                }
               }
             }
-          }, 4000);
+
+            if (attempts >= 120) {
+              clearInterval(activePollTimer);
+              btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
+              toast("Waktu pantau selesai — klik Refresh lagi jika masih ada sisa transaksi.");
+            }
+          }, 2500);
         } catch (err) {
           btns.forEach(function (b) { if (b) { b.disabled = false; b.textContent = "🔄 Refresh FP Terbaru"; } });
-          toast("Gagal memicu scan: pastikan Token & file scan_fp.yml sudah benar");
+          renderScanProgress({
+            running: false, percent: 0, scanned_msgs: 0, total_msgs: 0, added: 0, dup: 0,
+            current_fp: "Gagal memicu GitHub Actions",
+            logs: ["[ERROR] " + err.message, "[INFO] Pastikan Token GitHub (PAT) memiliki centang izin 'repo' dan 'workflow'."]
+          });
+          toast("Gagal memicu scan: periksa log di panel atas");
         }
       }
 
@@ -857,6 +1017,13 @@
       $("btnRefreshBot").addEventListener("click", triggerRefreshBot);
       $("btnRefreshSide").addEventListener("click", triggerRefreshBot);
       $("btnEmptyRefresh").addEventListener("click", triggerRefreshBot);
+      $("btnToggleLog").addEventListener("click", function () {
+        var p = $("scannerPanel");
+        p.hidden = !p.hidden;
+      });
+      $("btnHideLog").addEventListener("click", function () {
+        $("scannerPanel").hidden = true;
+      });
       $("btnGitConfig").addEventListener("click", openGhModal);
       $("btnGitConfigSide").addEventListener("click", openGhModal);
       $("btnCancelGh").addEventListener("click", function () { closeModal("ghModal"); });
